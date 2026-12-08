@@ -1,0 +1,10 @@
+import { ArrowUpRight, BriefcaseBusiness } from 'lucide-react';
+import StatusBadge from '../StatusBadge';
+import { formatDate, formatEth, shortAddress } from '../../lib/formatters';
+export default function AgreementTable({ agreements, onSelect, filter, setFilter }) {
+  const filters = ['All','Created','Accepted','Active','Disputed','Completed','Refunded','Cancelled'];
+  const rows = agreements.filter(({a}) => filter === 'All' || ['Created','Accepted','Active','Disputed','Completed','Refunded','Cancelled'][Number(a.status)] === filter);
+  return <section className="panel agreement-panel"><div className="panel-heading"><div><span className="eyebrow">ON-CHAIN RECORDS</span><h2>Recent agreements</h2><p>Every agreement is anchored to the blockchain.</p></div><div className="filter-pills">{filters.map(item => <button key={item} className={filter === item ? 'selected' : ''} onClick={() => setFilter(item)}>{item}</button>)}</div></div>
+    {!rows.length ? <div className="empty-state"><div className="empty-icon"><BriefcaseBusiness size={24}/></div><h3>No agreements found</h3><p>Create an agreement to start using protected business payments.</p></div> : <div className="table-wrap"><table><thead><tr><th>AGREEMENT</th><th>PARTICIPANTS</th><th>VALUE</th><th>DEADLINE</th><th>STATUS</th><th/></tr></thead><tbody>{rows.map(({id,a}) => { const meta = JSON.parse(localStorage.getItem(`agreement-${id}`) || '{}'); return <tr key={id} onClick={() => onSelect(id)}><td><div className="agreement-name"><span className="file-icon"><BriefcaseBusiness size={16}/></span><div><b>{meta.title || `Business agreement #${id}`}</b><small>AG-{String(id).padStart(5,'0')}</small></div></div></td><td><div className="participants"><span>{shortAddress(a.buyer)}</span><span>↔</span><span>{shortAddress(a.provider)}</span></div></td><td><b>{formatEth(a.totalAmount)}</b></td><td>{formatDate(a.deadline)}</td><td><StatusBadge status={a.status}/></td><td><ArrowUpRight size={17}/></td></tr>; })}</tbody></table></div>}
+  </section>;
+}

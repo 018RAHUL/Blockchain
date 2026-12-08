@@ -1,0 +1,6 @@
+import { X, ShieldCheck } from 'lucide-react';
+export default function HelpModal({ open, onClose }) {
+  if (!open) return null;
+  const steps = [['Connect MetaMask','Use the local Hardhat network and one of its funded test accounts.'],['Buyer creates an agreement','Enter the provider wallet, amount, deliverables and deadline.'],['Provider accepts','Switch MetaMask to the provider account and accept the agreement.'],['Buyer funds escrow','Switch back to the buyer account and deposit the exact ETH amount.'],['Provider submits work','Start the work and submit a deliverable reference.'],['Buyer approves','Approve the submission to release the payment to the provider.']];
+  return <div className="modal-backdrop" onMouseDown={e => e.target === e.currentTarget && onClose()}><section className="modal help-modal"><div className="modal-head"><div><span className="eyebrow">QUICK START</span><h2>How Trustlane works</h2></div><button className="icon-button" onClick={onClose}><X/></button></div><ol className="guide-list">{steps.map(([title, description]) => <li key={title}><b>{title}</b><p>{description}</p></li>)}</ol><div className="form-note"><ShieldCheck size={16}/> Prototype uses test ETH only. Agreement descriptions are stored in this browser; payment state is read from the blockchain.</div></section></div>;
+}
