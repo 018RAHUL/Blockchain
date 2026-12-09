@@ -1,0 +1,1 @@
+export const shortAddress = (a='') => a ? `${a.slice(0,6)}…${a.slice(-4)}` : ''; export const money = (v=0, unit='ETH') => `${Number(v).toLocaleString(undefined,{maximumFractionDigits:4})} ${unit}`; export const dateLabel = v => v ? new Date(v).toLocaleDateString(undefined,{day:'2-digit',month:'short',year:'numeric'}) : '—';

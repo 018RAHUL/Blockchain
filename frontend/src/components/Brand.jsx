@@ -1,0 +1,1 @@
+import {ShieldCheck} from 'lucide-react';export default function Brand({compact=false}){return <div className="brand"><span className="brand-mark"><ShieldCheck size={21}/></span>{!compact&&<span><b>trustlane</b><small>BUSINESS ESCROW</small></span>}</div>}
