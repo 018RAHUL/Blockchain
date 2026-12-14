@@ -1,4 +1,3 @@
-
 import { useState } from 'react';
 import {
   Wallet,
@@ -8,7 +7,9 @@ import {
   Plus,
   ShieldCheck,
   ArrowRight,
-  Activity
+  Activity,
+  Sparkles,
+  LockKeyhole
 } from 'lucide-react';
 
 import { useEscrow } from '../hooks/useEscrow';
@@ -21,83 +22,116 @@ export default function Dashboard() {
   const [show, setShow] = useState(false);
 
   return (
-    <>
-      <section className="welcome-banner">
-        <div>
-          <div className="eyebrow">GOOD TO SEE YOU</div>
+    <main className="workspace-page trustlane-dashboard">
+      <section className="dashboard-hero">
+        <div className="dashboard-hero-content">
+          <div className="dashboard-kicker">
+            <Sparkles size={14} />
+            YOUR TRUSTLANE OVERVIEW
+          </div>
 
-          <h2>
+          <h1>
             Business deals,
             <br />
-            with trust built in.
-          </h2>
+            <span>with trust built in.</span>
+          </h1>
 
           <p>
             Create agreements, protect payments and keep every
-            transaction transparent.
+            transaction transparent — all from one workspace.
           </p>
 
-          <div className="banner-actions">
+          <div className="dashboard-hero-actions">
             <button
+              type="button"
               className="btn btn-primary"
               onClick={() => setShow(true)}
             >
-              <Plus size={16} />
+              <Plus size={17} />
               Create agreement
             </button>
 
-            <span>
-              <ShieldCheck size={15} />
-              Powered by smart contracts
-            </span>
+            <div className="dashboard-security-note">
+              <ShieldCheck size={16} />
+              <span>Powered by smart contracts</span>
+            </div>
           </div>
         </div>
 
-        <div className="banner-emblem">
-          <ShieldCheck size={54} />
+        <div className="dashboard-hero-visual" aria-hidden="true">
+          <div className="dashboard-orbit dashboard-orbit-one" />
+          <div className="dashboard-orbit dashboard-orbit-two" />
+          <div className="dashboard-hero-emblem">
+            <ShieldCheck size={58} strokeWidth={1.5} />
+            <span className="dashboard-emblem-pulse" />
+          </div>
+          <div className="dashboard-hero-caption">
+            <LockKeyhole size={14} />
+            SECURE ESCROW
+          </div>
         </div>
       </section>
 
-      <div className="stats-grid">
-        <StatCard
-          icon={Files}
-          label="Total agreements"
-          value="—"
-          sub="On-chain records"
-        />
+      <section className="dashboard-section">
+        <div className="dashboard-section-heading">
+          <div>
+            <div className="eyebrow">AT A GLANCE</div>
+            <h2>Workspace overview</h2>
+            <p className="muted">
+              A quick look at your on-chain agreement activity.
+            </p>
+          </div>
 
-        <StatCard
-          icon={Clock3}
-          label="In progress"
-          value="—"
-          sub="Awaiting next action"
-        />
+          <div className="dashboard-network-indicator">
+            <span />
+            Blockchain connected
+          </div>
+        </div>
 
-        <StatCard
-          icon={Wallet}
-          label="Funds in escrow"
-          value="— ETH"
-          sub="Currently locked"
-        />
+        <div className="stats-grid dashboard-stats-grid">
+          <StatCard
+            icon={Files}
+            label="Total agreements"
+            value="—"
+            sub="On-chain records"
+          />
 
-        <StatCard
-          icon={CircleCheck}
-          label="Completed"
-          value="—"
-          sub="Successfully settled"
-        />
-      </div>
+          <StatCard
+            icon={Clock3}
+            label="In progress"
+            value="—"
+            sub="Awaiting next action"
+          />
 
-      <section className="content-card">
-        <div className="card-heading">
+          <StatCard
+            icon={Wallet}
+            label="Funds in escrow"
+            value="— ETH"
+            sub="Currently locked"
+          />
+
+          <StatCard
+            icon={CircleCheck}
+            label="Completed"
+            value="—"
+            sub="Successfully settled"
+          />
+        </div>
+      </section>
+
+      <section className="content-card dashboard-recent-card">
+        <div className="dashboard-recent-heading">
           <div>
             <div className="eyebrow">ON-CHAIN RECORDS</div>
-            <h3>Recent agreements</h3>
-            <p>Agreements connected to your wallet.</p>
+            <h2>Recent agreements</h2>
+            <p className="muted">
+              Agreements connected to your wallet.
+            </p>
           </div>
 
           <button
-            className="btn btn-ghost"
+            type="button"
+            className="btn btn-ghost dashboard-wallet-button"
             onClick={() => chain.connect().catch(() => {})}
           >
             <Wallet size={16} />
@@ -107,10 +141,10 @@ export default function Dashboard() {
           </button>
         </div>
 
-        <div className="empty-state">
-          <span>
-            <Activity size={24} />
-          </span>
+        <div className="dashboard-empty-state">
+          <div className="dashboard-empty-icon">
+            <Activity size={26} />
+          </div>
 
           <h3>Your agreements will appear here</h3>
 
@@ -120,7 +154,8 @@ export default function Dashboard() {
           </p>
 
           <button
-            className="text-link"
+            type="button"
+            className="dashboard-text-link"
             onClick={() => setShow(true)}
           >
             Create an agreement
@@ -135,7 +170,7 @@ export default function Dashboard() {
           onClose={() => setShow(false)}
         />
       )}
-    </>
+    </main>
   );
 }
 
@@ -182,8 +217,20 @@ function CreateModal({ chain, onClose }) {
         throw new Error('Select an agreement deadline.');
       }
 
-      if (Number(form.amount) <= 0) {
+      if (Number(form.amount) <= 0 || !Number.isFinite(Number(form.amount))) {
         throw new Error('Enter a valid ETH amount.');
+      }
+
+      if (Number(form.review) < 1 || Number(form.review) > 720) {
+        throw new Error('Review period must be between 1 and 720 hours.');
+      }
+
+      if (
+        !Number.isInteger(Number(form.revisions)) ||
+        Number(form.revisions) < 0 ||
+        Number(form.revisions) > 10
+      ) {
+        throw new Error('Maximum revisions must be between 0 and 10.');
       }
 
       const due = Math.floor(
@@ -202,20 +249,7 @@ function CreateModal({ chain, onClose }) {
         )
       );
 
-      // STEP 1: Simulate transaction first (no blockchain transaction sent)
-      await activeContract.createAgreement.staticCall({
-          provider: form.provider,
-          token: '0x0000000000000000000000000000000000000000',
-          totalAmount: amount,
-          deadline: due,
-          reviewPeriod: Number(form.review) * 3600,
-          maxRevisions: Number(form.revisions),
-          mode: 0,
-          agreementHash: hash,
-          milestones: [{ amount, dueDate: due }]
-      });
-      
-      const tx = await activeContract.createAgreement({
+      const agreementParams = {
         provider: form.provider,
         token: '0x0000000000000000000000000000000000000000',
         totalAmount: amount,
@@ -224,51 +258,58 @@ function CreateModal({ chain, onClose }) {
         maxRevisions: Number(form.revisions),
         mode: 0,
         agreementHash: hash,
-        milestones: [
-          {
-            amount,
-            dueDate: due
-          }
-        ]
-      });
+        milestones: [{ amount, dueDate: due }]
+      };
+
+      // Simulate first so a revert can be caught before sending the transaction.
+      await activeContract.createAgreement.staticCall(agreementParams);
+
+      const tx = await activeContract.createAgreement(agreementParams);
 
       setMsg('Transaction submitted. Waiting for confirmation...');
 
       await tx.wait();
 
       setMsg('Agreement created successfully on blockchain!');
-    
     } catch (err) {
-        console.error('TRUSTLANE TRANSACTION ERROR:', err);
+      console.error('TRUSTLANE TRANSACTION ERROR:', err);
 
-        const actualError =
-            err.info?.error?.message ||
-            err.error?.message ||
-            err.data?.message ||
-            err.shortMessage ||
-            err.reason ||
-            err.message ||
-            JSON.stringify(err);
+      const actualError =
+        err.info?.error?.message ||
+        err.error?.message ||
+        err.data?.message ||
+        err.shortMessage ||
+        err.reason ||
+        err.message ||
+        'Transaction failed.';
 
-        setMsg(actualError);
+      setMsg(actualError);
     }
   }
 
   return (
-    <div className="modal-backdrop">
-      <div className="modal">
-        <div className="modal-head">
+    <div className="modal-backdrop dashboard-modal-backdrop">
+      <div className="modal dashboard-create-modal">
+        <div className="modal-head dashboard-modal-head">
           <div>
             <div className="eyebrow">NEW ON-CHAIN AGREEMENT</div>
             <h2>Create an agreement</h2>
+            <p className="muted">
+              Define the deal terms before creating the blockchain record.
+            </p>
           </div>
 
-          <button className="icon-btn" onClick={onClose}>
+          <button
+            type="button"
+            className="icon-btn"
+            onClick={onClose}
+            aria-label="Close create agreement modal"
+          >
             ×
           </button>
         </div>
 
-        <div className="form-grid">
+        <div className="form-grid dashboard-form-grid">
           <label className="full">
             Agreement title
             <input
@@ -331,6 +372,7 @@ function CreateModal({ chain, onClose }) {
             <input
               type="number"
               min="1"
+              max="720"
               value={form.review}
               onChange={(e) =>
                 setForm({ ...form, review: e.target.value })
@@ -353,13 +395,14 @@ function CreateModal({ chain, onClose }) {
         </div>
 
         {msg && (
-          <div className="notice">
+          <div className="notice dashboard-modal-notice" role="status">
             {msg}
           </div>
         )}
 
-        <div className="modal-foot">
+        <div className="modal-foot dashboard-modal-foot">
           <button
+            type="button"
             className="btn btn-ghost"
             onClick={onClose}
           >
@@ -367,6 +410,7 @@ function CreateModal({ chain, onClose }) {
           </button>
 
           <button
+            type="button"
             className="btn btn-primary"
             disabled={busy}
             onClick={submit}

@@ -1,5 +1,6 @@
 
 import { useCallback, useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import {
   BrowserProvider,
   Contract,
@@ -19,14 +20,24 @@ import {
   Upload,
   RotateCcw,
   ExternalLink,
-  Download
+  Download,
+  MessageCircle,
+  CalendarDays,
+  Coins,
+  ShieldAlert,
+  UserRound,
+  ArrowRight
 } from 'lucide-react';
 
 import { CHAIN_ID, CONTRACT_ADDRESS } from '../lib/config';
 import { ESCROW_ABI } from '../lib/escrowAbi';
 import { shortAddress } from '../lib/format';
 
-const API_BASE_URL ='http://localhost:5000';
+const API_BASE_URL = (
+  import.meta.env.VITE_API_URL || 'http://localhost:5000'
+)
+  .replace(/\\/+$/, '')
+  .replace(/\\/api$/, '');
 
 const STATUS = [
   'Created',
@@ -54,6 +65,7 @@ const ZERO_ADDRESS =
 
 export default function Agreements() {
   const [agreements, setAgreements] = useState([]);
+  const [projects, setProjects] = useState([]);
   const [account, setAccount] = useState('');
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(false);
@@ -77,6 +89,20 @@ export default function Agreements() {
 
       const provider = new BrowserProvider(window.ethereum);
       const accounts = await provider.send('eth_accounts', []);
+
+      // Load linked project metadata for title, description, creation date and arbiter.
+      try {
+        const response = await fetch(`${API_BASE_URL}/api/projects`);
+        if (response.ok) {
+          const projectData = await response.json();
+          setProjects(Array.isArray(projectData) ? projectData : []);
+        } else {
+          setProjects([]);
+        }
+      } catch (projectError) {
+        console.error('PROJECT METADATA FETCH ERROR:', projectError);
+        setProjects([]);
+      }
 
       if (!accounts.length) {
         setAccount('');
@@ -156,6 +182,7 @@ export default function Agreements() {
             id: Number(agreement.id),
             buyer: agreement.buyer,
             provider: agreement.provider,
+            arbiter: agreement.arbiter || agreement.arbitrator || ZERO_ADDRESS,
             token: agreement.token,
             amount: formatEther(agreement.totalAmount),
             amountWei: agreement.totalAmount.toString(),
@@ -174,7 +201,11 @@ export default function Agreements() {
       const walletAgreements = records.filter(
         (item) =>
           item.buyer.toLowerCase() === wallet.toLowerCase() ||
-          item.provider.toLowerCase() === wallet.toLowerCase()
+          item.provider.toLowerCase() === wallet.toLowerCase() ||
+          (
+            item.arbiter &&
+            item.arbiter.toLowerCase() === wallet.toLowerCase()
+          )
       );
 
       setAgreements(walletAgreements.reverse());
@@ -529,9 +560,20 @@ export default function Agreements() {
       String(item.id).includes(query) ||
       item.buyer.toLowerCase().includes(query) ||
       item.provider.toLowerCase().includes(query) ||
-      STATUS[item.status]?.toLowerCase().includes(query)
+      item.arbiter?.toLowerCase().includes(query) ||
+      STATUS[item.status]?.toLowerCase().includes(query) ||
+      projects.some((project) =>
+        Number(project.blockchainProjectId) === Number(item.id) &&
+        project.title?.toLowerCase().includes(query)
+      )
     );
   });
+
+  const getLinkedProject = (agreement) =>
+    projects.find(
+      (project) =>
+        Number(project.blockchainProjectId) === Number(agreement.id)
+    ) || null;
 
   return (
     <section className="content-card agreements-page">
@@ -543,7 +585,7 @@ export default function Agreements() {
           <h2>All agreements</h2>
 
           <p>
-            Track agreements where you are the buyer or provider.
+            Track agreements where you are the client, freelancer, or arbiter.
           </p>
 
           {account && (
@@ -631,11 +673,33 @@ export default function Agreements() {
             const isProvider =
               account.toLowerCase() === item.provider.toLowerCase();
 
+            const isArbiter =
+              Boolean(item.arbiter) &&
+              item.arbiter.toLowerCase() === account.toLowerCase();
+
+            const userRole = isBuyer
+              ? 'Client'
+              : isProvider
+                ? 'Freelancer'
+                : isArbiter
+                  ? 'Arbiter'
+                  : 'Participant';
+
             const canAccept =
               isProvider && item.status === 0;
 
             const canFund =
               isBuyer && item.status === 1;
+
+            const linkedProject = getLinkedProject(item);
+            const arbiterAddress =
+              item.arbiter && item.arbiter !== ZERO_ADDRESS
+                ? item.arbiter
+                : linkedProject?.arbiterWallet;
+            const tokenName =
+              item.token.toLowerCase() === ZERO_ADDRESS.toLowerCase()
+                ? 'ETH'
+                : 'Tokens';
 
             return (
               <article
@@ -643,91 +707,112 @@ export default function Agreements() {
                 key={item.id}
               >
 
-                <div className="agreement-item-top">
-                  <div>
-                    <div className="eyebrow">
-                      AGREEMENT #{item.id}
+                <div className="agreement-card-heading">
+                  <div className="agreement-card-identity">
+                    <div className="pc-project-icon">
+                      <Files size={22} />
                     </div>
 
-                    <h3>
-                      {item.mode === 0
-                        ? 'Single Payment Agreement'
-                        : 'Milestone Agreement'}
-                    </h3>
+                    <div className="agreement-card-title">
+                      <span className="agreement-card-id">
+                        AGREEMENT ID: AG-{item.id}
+                      </span>
+                      <h3>{linkedProject?.title || `Agreement #${item.id}`}</h3>
+                      <span className="pc-project-id">
+                        Payment Method: {item.mode === 0 ? 'Single Payment' : 'Milestone-based'}
+                      </span>
+                    </div>
+                  </div>
 
-                    <span className="agreement-role">
-                      {isBuyer
-                        ? 'You are the buyer'
-                        : 'You are the provider'}
+                  <div className="agreement-card-date-status">
+                    {linkedProject?.createdAt && (
+                      <span className="agreement-created-on">
+                        <CalendarDays size={15} />
+                        Created On: {new Date(linkedProject.createdAt).toLocaleString('en-IN', {
+                          day: '2-digit',
+                          month: 'short',
+                          year: 'numeric',
+                          hour: '2-digit',
+                          minute: '2-digit'
+                        })}
+                      </span>
+                    )}
+
+                    <span className={`pc-status status-${STATUS[item.status]?.toLowerCase()}`}>
+                      {STATUS[item.status] || 'Unknown'}
                     </span>
                   </div>
+                </div>
 
-                  <span
-                    className={`status status-${STATUS[item.status]?.toLowerCase()}`}
+                {linkedProject?.description && (
+                  <p className="agreement-card-description">
+                    {linkedProject.description}
+                  </p>
+                )}
+
+                <div className="agreement-card-financials">
+                  <div className="agreement-card-metric">
+                    <Coins size={18} />
+                    <span><small>Total Amount</small><strong>{item.amount} {tokenName}</strong></span>
+                  </div>
+
+                  <div className="agreement-card-metric">
+                    <Wallet size={18} />
+                    <span><small>Remaining Escrow</small><strong>{item.remaining} {tokenName}</strong></span>
+                  </div>
+
+                  <div className="agreement-card-metric">
+                    <CalendarDays size={18} />
+                    <span><small>Deadline</small><strong>{new Date(item.deadline * 1000).toLocaleDateString('en-IN', {
+                      day: '2-digit',
+                      month: 'short',
+                      year: 'numeric'
+                    })}</strong></span>
+                  </div>
+
+                  <div className="agreement-card-metric agreement-card-role">
+                    <UserRound size={18} />
+                    <span><small>Your Role</small><strong>{userRole}</strong></span>
+                  </div>
+                </div>
+
+                <div className="agreement-card-participants">
+                  <div className="agreement-card-person">
+                    <UserRound size={17} />
+                    <span><small>Client</small><strong title={item.buyer}>{shortAddress(item.buyer)}</strong></span>
+                  </div>
+
+                  <div className="agreement-card-person">
+                    <UserRound size={17} />
+                    <span><small>Freelancer</small><strong title={item.provider}>{shortAddress(item.provider)}</strong></span>
+                  </div>
+
+                  <div className="agreement-card-person">
+                    <ShieldAlert size={17} />
+                    <span><small>Arbiter</small><strong title={arbiterAddress || ''}>{shortAddress(arbiterAddress)}</strong></span>
+                  </div>
+
+                  <Link
+                    to={`/app/messages?agreementId=${item.id}&with=${arbiterAddress || ''}`}
+                    className="agreement-chat-link"
                   >
-                    <span className="status-dot" />
-                    {STATUS[item.status] || 'Unknown'}
+                    <MessageCircle size={16} />
+                    Chat with Arbiter
+                  </Link>
+                </div>
+
+                <div className="agreement-card-footer">
+                  <span className="agreement-card-hash" title={item.hash}>
+                    <small>Agreement Hash</small>
+                    <strong>{shortAddress(item.hash)}</strong>
                   </span>
-                </div>
 
-                <div className="agreement-details">
-                  <div>
-                    <span>Amount</span>
-
-                    <strong>
-                      {item.amount}{' '}
-                      {item.token.toLowerCase() === ZERO_ADDRESS.toLowerCase()
-                        ? 'ETH'
-                        : 'Tokens'}
-                    </strong>
-                  </div>
-
-                  <div>
-                    <span>Remaining escrow</span>
-
-                    <strong>
-                      {item.remaining}{' '}
-                      {item.token.toLowerCase() === ZERO_ADDRESS.toLowerCase()
-                        ? 'ETH'
-                        : 'Tokens'}
-                    </strong>
-                  </div>
-
-                  <div>
-                    <span>Deadline</span>
-
-                    <strong>
-                      {new Date(
-                        item.deadline * 1000
-                      ).toLocaleDateString()}
-                    </strong>
-                  </div>
-
-                  <div>
-                    <span>Buyer</span>
-
-                    <strong title={item.buyer}>
-                      {shortAddress(item.buyer)}
-                    </strong>
-                  </div>
-
-                  <div>
-                    <span>Provider</span>
-
-                    <strong title={item.provider}>
-                      {shortAddress(item.provider)}
-                    </strong>
-                  </div>
-                </div>
-
-                <div className="agreement-hash">
-                  <div>
-                    <span>Agreement hash</span>
-
-                    <code title={item.hash}>
-                      {shortAddress(item.hash)}
-                    </code>
-                  </div>
+                  <Link
+                    className="agreement-view-link"
+                    to={`/app/agreements/${item.id}?source=my-agreements`}
+                  >
+                    View Details <ArrowRight size={16} />
+                  </Link>
                 </div>
 
                 {(canAccept || canFund) && (
