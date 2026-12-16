@@ -36,8 +36,8 @@ import { shortAddress } from '../lib/format';
 const API_BASE_URL = (
   import.meta.env.VITE_API_URL || 'http://localhost:5000'
 )
-  .replace(/\\/+$/, '')
-  .replace(/\\/api$/, '');
+  .replace(/\/+$/, '')
+  .replace(/\/api$/, '');
 
 const STATUS = [
   'Created',

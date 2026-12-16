@@ -1,4 +1,4 @@
-
+import { useEffect } from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
 import Sidebar from '../components/Sidebar';
 import Topbar from '../components/Topbar';
@@ -53,20 +53,27 @@ const PAGE_INFO = {
 export default function AppLayout() {
   const location = useLocation();
 
+  // Trustlane uses a single permanent dark theme.
+  // Remove any previously saved light-theme attribute when the app loads.
+  useEffect(() => {
+    document.documentElement.removeAttribute('data-theme');
+    document.documentElement.style.colorScheme = 'dark';
+  }, []);
+
   const page =
     PAGE_INFO[location.pathname] || PAGE_INFO['/app/dashboard'];
 
   return (
-    <div className="app-shell">
+    <div className="app-shell trustlane-shell">
       <Sidebar />
 
-      <main className="main-area">
+      <main className="main-area trustlane-main-area">
         <Topbar
           title={page.title}
           subtitle={page.subtitle}
         />
 
-        <div className="page-content">
+        <div className="page-content trustlane-page-content">
           <Outlet />
         </div>
       </main>
